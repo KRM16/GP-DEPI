@@ -1,6 +1,9 @@
 import React from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
+import WorkflowSteps from "./components/WorkflowSteps";
+import Features from "./components/Features";
+import BottomSections from "./components/BottomSections";
 
 function App() {
   return (
@@ -8,6 +11,9 @@ function App() {
       <Navbar />
       <main>
         <Hero />
+        <Features />
+        <WorkflowSteps />
+        <BottomSections />
       </main>
     </div>
   );
