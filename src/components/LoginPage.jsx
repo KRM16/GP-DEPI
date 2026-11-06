@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../AuthContext";
 import {
   AtSign,
   KeyRound,
@@ -6,28 +8,18 @@ import {
   EyeOff,
   ArrowRight,
   Lock,
-  TrendingUp,
   CheckCircle2,
   Terminal,
   Wand2,
 } from "lucide-react";
 
-/*
-  Setup:
-  1. npm i lucide-react
-  2. Add to index.html <head>:
-     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-  3. tailwind.config.js -> theme.extend.fontFamily:
-     sans: ["Inter", "sans-serif"], mono: ["JetBrains Mono", "monospace"]
-*/
-
 const NAVY = "bg-[#111a45]";
 const YELLOW = "bg-[#fbad1c]";
 
-function GithubIcon({ className = "" }) {
+function GithubIcon({ className = " " }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.1 9 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3 .17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35. 5 12 .5Z" />
     </svg>
   );
 }
@@ -36,66 +28,18 @@ function Header() {
   return (
     <header className="w-full border-b border-slate-100 bg-white/70 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-        <a href="/" className="flex items-center gap-2">
+        <Link to="/" className="flex items-center gap-2">
           <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${NAVY} text-[#fbad1c]`}>
             <Wand2 size={16} />
           </span>
           <span className="text-lg font-semibold tracking-tight text-[#111a45]">PortfolioGenie</span>
-        </a>
+        </Link>
         <nav className="flex items-center gap-6 text-sm text-slate-600">
-          <a href="/" className="hover:text-[#111a45]">Back to Home</a>
+          <Link to="/" className="hover:text-[#111a45]">Back to Home</Link>
           <a href="/help" className="hover:text-[#111a45]">Need help?</a>
         </nav>
       </div>
     </header>
-  );
-}
-
-function WebhookCard() {
-  return (
-    <aside className="absolute right-6 top-[22%] hidden w-[268px] rounded-xl bg-white p-3 shadow-lg shadow-slate-200/70 xl:block">
-      <div className="flex items-center justify-between font-mono text-[10px] font-medium text-slate-600">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-green-400" />
-          GITHUB WEBHOOK ACTIVE
-        </span>
-        <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-bold text-[#111a45]">LIVE</span>
-      </div>
-      <div className="mt-3 rounded-lg bg-slate-50 p-3">
-        <div className="flex items-center justify-between font-mono text-xs font-bold text-[#111a45]">
-          <span>repo: devpulse-engine</span>
-          <span className={`rounded px-1.5 py-0.5 text-[10px] ${NAVY} text-[#fbad1c]`}>v2.4</span>
-        </div>
-        <p className="mt-1 text-[11px] text-slate-500">28 commits aggregated · Case study ready</p>
-      </div>
-      <p className="mt-3 flex items-center gap-1.5 font-mono text-[10px] text-slate-600">
-        <CheckCircle2 size={12} className="text-green-500" />
-        AST parsing complete: 4 projects linked
-      </p>
-    </aside>
-  );
-}
-
-function StatsCard() {
-  return (
-    <aside className="absolute bottom-[10%] left-9 hidden w-[242px] rounded-xl bg-white p-4 shadow-lg shadow-slate-200/70 xl:block">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-500">
-          <TrendingUp size={16} />
-        </span>
-        <div>
-          <p className="text-base font-semibold text-[#111a45]">3.8x More Views</p>
-          <p className="text-xs text-slate-500">vs. standard static READMEs</p>
-        </div>
-      </div>
-      <div className="mt-3 h-1.5 w-full rounded-full bg-indigo-50">
-        <div className={`h-full w-[84%] rounded-full ${YELLOW}`} />
-      </div>
-      <div className="mt-2 flex justify-between font-mono text-[10px] font-medium text-slate-600">
-        <span>Recruiter Engagement</span>
-        <span className="font-bold text-[#111a45]">84% Match</span>
-      </div>
-    </aside>
   );
 }
 
@@ -105,41 +49,52 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  
+  const { login, loginWithGithub } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     setLoading(true);
     try {
-      // TODO: call your auth API here
-      console.log({ email, password, remember });
+      await login(email, password);
+      navigate("/");
+    } catch (err) {
+      setError("فشل تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور.");
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGithub = () => {
-    // TODO: redirect to your GitHub OAuth endpoint
-    console.log("github oauth");
+  const handleGithub = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      await loginWithGithub();
+      navigate("/");
+    } catch (err) {
+      setError("فشل تسجيل الدخول بـ GitHub.");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const inputWrap =
-    "flex items-center gap-2 rounded-lg bg-indigo-50/70 px-3 h-11 ring-1 ring-transparent focus-within:ring-[#fbad1c] transition";
+  const inputWrap = "flex items-center gap-2 rounded-lg bg-indigo-50/70 px-3 h-11 ring-1 ring-transparent focus-within:ring-[#fbad1c] transition";
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-slate-50/60 font-sans text-[#111a45]">
-      {/* soft background glows */}
       <div className="pointer-events-none absolute -left-32 top-1/3 h-96 w-96 rounded-full bg-blue-100/60 blur-3xl" />
       <div className="pointer-events-none absolute -right-32 bottom-10 h-96 w-96 rounded-full bg-orange-100/60 blur-3xl" />
 
       <Header />
-
+      
       <main className="relative flex flex-1 items-start justify-center px-4 pb-16 pt-14">
-        <WebhookCard />
-        <StatsCard />
-
         <div className="w-full max-w-[436px]">
           <div className="rounded-2xl bg-white p-5 shadow-xl shadow-slate-200/70">
-            {/* heading */}
             <div className="text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 font-mono text-[10px] font-medium text-slate-600">
                 <Terminal size={12} />
@@ -152,11 +107,17 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* GitHub */}
+            {error && (
+              <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm text-center">
+                {error}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleGithub}
-              className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg ${NAVY} text-white transition hover:bg-[#1a2560] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#fbad1c] focus-visible:ring-offset-2`}
+              disabled={loading}
+              className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg ${NAVY} text-white transition hover:bg-[#1a2560] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#fbad1c] focus-visible:ring-offset-2 disabled:opacity-60`}
             >
               <GithubIcon className="h-5 w-5" />
               <span className="text-base font-medium">Continue with GitHub</span>
@@ -164,20 +125,19 @@ export default function LoginPage() {
                 RECRUITER SYNC
               </span>
             </button>
+            
             <p className="mt-2 flex items-center justify-center gap-1.5 font-mono text-[10px] text-slate-600">
               <Lock size={11} className="text-green-600" />
               Read-only repository access · Verified OAuth application
             </p>
 
-            {/* divider */}
             <div className="my-4 flex items-center gap-3">
               <span className="h-px flex-1 bg-slate-200" />
               <span className="font-mono text-[10px] text-slate-500">OR SIGN IN WITH EMAIL</span>
               <span className="h-px flex-1 bg-slate-200" />
             </div>
 
-            {/* form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} method="post" action="/">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <label htmlFor="email" className="font-semibold">Work / Developer Email</label>
@@ -187,9 +147,10 @@ export default function LoginPage() {
                   <AtSign size={16} className="text-slate-400" />
                   <input
                     id="email"
+                    name="email"
                     type="email"
                     required
-                    autoComplete="email"
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="alex.chen@developer.io"
@@ -209,6 +170,7 @@ export default function LoginPage() {
                   <KeyRound size={16} className="text-slate-400" />
                   <input
                     id="password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     required
                     autoComplete="current-password"
@@ -248,7 +210,6 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* trust strip */}
             <div className="mt-4 flex items-center gap-3 rounded-lg bg-indigo-50/70 p-3">
               <div className="flex -space-x-2">
                 <span className="z-10 flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 font-mono text-[9px] font-bold ring-2 ring-white">JS</span>
@@ -262,19 +223,18 @@ export default function LoginPage() {
                   <CheckCircle2 size={12} className="text-green-500" />
                   Trusted by 12,000+ Engineers
                 </p>
-                <p>Accepted at Stripe, Cloudflare, Linear &amp; Seed stage startups</p>
+                <p>Accepted at Stripe, Cloudflare, Linear & Seed stage startups</p>
               </div>
             </div>
 
             <p className="mt-4 text-center text-sm text-slate-600">
               Don't have an automated portfolio yet?{" "}
-              <a href="/signup" className="font-medium text-[#111a45] underline underline-offset-2">
+              <Link to="/signup" className="font-medium text-[#111a45] underline underline-offset-2">
                 Create an account free
-              </a>
+              </Link>
             </p>
           </div>
 
-          {/* card footer */}
           <div className="mt-3 flex items-center justify-between px-2 font-mono text-[10px] text-slate-600">
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
