@@ -13,28 +13,17 @@ export default function Navbar() {
   // جلب اسم المستخدم (خاصة لو مسجل بـ GitHub)
   useEffect(() => {
     if (currentUser) {
-      const providerId = currentUser.providerData[0]?.providerId;
-      const isGitHub = providerId === 'github.com';
-
-      if (isGitHub) {
-        const fetchGithubUsername = async () => {
-          try {
-            const githubUserId = currentUser.providerData[0].uid;
-            const response = await fetch(`https://api.github.com/user/${githubUserId}`);
-            const data = await response.json();
-            if (data.login) {
-              setDisplayName(data.login);
-            } else {
-              setDisplayName(currentUser.displayName || currentUser.email?.split('@')[0] || 'Developer');
-            }
-          } catch (error) {
-            setDisplayName(currentUser.displayName || currentUser.email?.split('@')[0] || 'Developer');
-          }
-        };
-        fetchGithubUsername();
-      } else {
-        setDisplayName(currentUser.displayName || currentUser.email?.split('@')[0] || 'Developer');
+      const screenName = currentUser.reloadUserInfo?.screenName;
+      if (screenName) {
+        setDisplayName(screenName);
+        return;
       }
+      const ghProvider = currentUser.providerData?.find(p => p.providerId === 'github.com');
+      if (ghProvider?.displayName) {
+        setDisplayName(ghProvider.displayName);
+        return;
+      }
+      setDisplayName(currentUser.displayName || currentUser.email?.split('@')[0] || 'Developer');
     } else {
       setDisplayName('');
     }
@@ -45,7 +34,7 @@ export default function Navbar() {
       await logout();
       navigate('/');
     } catch (error) {
-      console.error('فشل تسجيل الخروج:', error);
+      console.error('Failed to log out:', error);
     }
   };
 
@@ -107,6 +96,17 @@ export default function Navbar() {
               }`}
             >
               Templates
+            </Link>
+            <Link 
+              to="/builder" 
+              className={`text-sm font-medium transition-colors flex items-center gap-1 ${
+                location.pathname === '/builder' 
+                  ? 'text-amber-600 font-bold' 
+                  : 'text-slate-600 hover:text-[#0f172a]'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span>AI Studio</span>
             </Link>
             <Link 
               to="/pricing" 
@@ -213,6 +213,16 @@ export default function Navbar() {
               }`}
             >
               Templates
+            </Link>
+            <Link 
+              to="/builder"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3 py-2 rounded-lg text-sm font-medium transition flex items-center justify-between ${
+                location.pathname === '/builder' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span>AI Studio</span>
+              <span className="text-[10px] bg-amber-400 text-slate-950 font-bold px-1.5 py-0.5 rounded">NEW</span>
             </Link>
             <Link 
               to="/pricing"

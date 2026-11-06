@@ -68,7 +68,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate("/");
     } catch (err) {
-      setError("فشل تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور.");
+      setError("Invalid credentials. Please check your email and password.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -82,7 +82,7 @@ export default function LoginPage() {
       await loginWithGithub();
       navigate("/");
     } catch (err) {
-      setError("فشل تسجيل الدخول بـ GitHub.");
+      setError("Failed to sign in with GitHub.");
       console.error(err);
     } finally {
       setLoading(false);
