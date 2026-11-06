@@ -1,20 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Code2, User, LogOut } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Code2, User, LogOut, Menu, X } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-
-function GithubIcon({ className }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.1 9 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3 .17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
-    </svg>
-  );
-}
 
 export default function Navbar() {
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [displayName, setDisplayName] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // جلب اسم المستخدم (خاصة لو مسجل بـ GitHub)
   useEffect(() => {
@@ -23,7 +17,6 @@ export default function Navbar() {
       const isGitHub = providerId === 'github.com';
 
       if (isGitHub) {
-        // محاولة جلب GitHub username من API
         const fetchGithubUsername = async () => {
           try {
             const githubUserId = currentUser.providerData[0].uid;
@@ -56,6 +49,21 @@ export default function Navbar() {
     }
   };
 
+  // التعامل مع النزول للسكشن سواء من الصفحة الرئيسية أو من صفحة أخرى
+  const scrollToSection = (e, sectionId) => {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+
+    if (location.pathname === '/') {
+      const element = document.getElementById(sectionId);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    } else {
+      navigate(`/#${sectionId}`);
+    }
+  };
+
   return (
     <header className="w-full bg-white border-b border-slate-100 sticky top-0 z-50">
       <div className="h-1 bg-blue-600 w-full"></div>
@@ -74,16 +82,46 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Navigation Links */}
+          {/* Desktop Navigation Links */}
           <nav className="hidden md:flex items-center gap-8">
-            <a href="#features" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">Features</a>
-            <a href="#how-it-works" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">How It Works</a>
-            <a href="#templates" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">Templates</a>
-            <a href="#pricing" className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
+            <a 
+              href="/#features" 
+              onClick={(e) => scrollToSection(e, 'features')}
+              className="text-sm font-medium text-slate-600 hover:text-[#0f172a] transition-colors cursor-pointer"
+            >
+              Features
+            </a>
+            <a 
+              href="/#how-it-works" 
+              onClick={(e) => scrollToSection(e, 'how-it-works')}
+              className="text-sm font-medium text-slate-600 hover:text-[#0f172a] transition-colors cursor-pointer"
+            >
+              How It Works
+            </a>
+            <Link 
+              to="/templates" 
+              className={`text-sm font-medium transition-colors ${
+                location.pathname === '/templates' 
+                  ? 'text-amber-600 font-bold' 
+                  : 'text-slate-600 hover:text-[#0f172a]'
+              }`}
+            >
+              Templates
+            </Link>
+            <Link 
+              to="/pricing" 
+              className={`text-sm font-medium transition-colors ${
+                location.pathname === '/pricing' 
+                  ? 'text-amber-600 font-bold' 
+                  : 'text-slate-600 hover:text-[#0f172a]'
+              }`}
+            >
+              Pricing
+            </Link>
           </nav>
 
-          {/* Auth Buttons */}
-          <div className="flex items-center gap-3">
+          {/* Desktop Auth Buttons */}
+          <div className="hidden sm:flex items-center gap-3">
             {currentUser ? (
               <>
                 <Link 
@@ -101,31 +139,134 @@ export default function Navbar() {
                       <User className="w-4 h-4 text-amber-400" />
                     </div>
                   )}
-                  <span className="text-sm font-medium text-slate-700 hidden sm:block">
-                    {displayName}
+                  <span className="text-sm font-medium text-slate-700">
+                    {displayName || 'Profile'}
                   </span>
                 </Link>
                 <button 
                   onClick={handleLogout}
-                  className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-medium px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   title="Sign Out"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:block">Logout</span>
+                  <span>Logout</span>
                 </button>
               </>
             ) : (
-              <Link 
-                to="/login"
-                className="bg-[#0f172a] hover:bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-all cursor-pointer"
-              >
-                <Code2 className="w-4 h-4 text-amber-400" />
-                <span>Sign In</span>
+              <div className="flex items-center gap-2">
+                <Link 
+                  to="/login"
+                  className="bg-[#0f172a] hover:bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+                >
+                  <Code2 className="w-4 h-4 text-amber-400" />
+                  <span>Sign In</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Menu Button */}
+          <div className="flex sm:hidden items-center gap-2">
+            {currentUser && (
+              <Link to="/profile" className="p-1 rounded-full bg-slate-100">
+                {currentUser.photoURL ? (
+                  <img src={currentUser.photoURL} alt="Profile" className="w-7 h-7 rounded-full object-cover" />
+                ) : (
+                  <User className="w-5 h-5 text-slate-700" />
+                )}
               </Link>
             )}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Mobile Drawer Menu */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-slate-100 bg-white px-4 pt-3 pb-6 space-y-3 shadow-lg">
+          <nav className="flex flex-col space-y-2">
+            <a 
+              href="/#features" 
+              onClick={(e) => scrollToSection(e, 'features')}
+              className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+            >
+              Features
+            </a>
+            <a 
+              href="/#how-it-works" 
+              onClick={(e) => scrollToSection(e, 'how-it-works')}
+              className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+            >
+              How It Works
+            </a>
+            <Link 
+              to="/templates"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3 py-2 rounded-lg text-sm font-medium transition ${
+                location.pathname === '/templates' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Templates
+            </Link>
+            <Link 
+              to="/pricing"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-3 py-2 rounded-lg text-sm font-medium transition ${
+                location.pathname === '/pricing' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              Pricing
+            </Link>
+          </nav>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+            {currentUser ? (
+              <>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full text-center py-2.5 rounded-lg bg-slate-100 font-medium text-sm text-slate-800"
+                >
+                  My Developer Profile ({displayName || 'User'})
+                </Link>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full text-center py-2.5 rounded-lg bg-rose-50 text-rose-700 font-medium text-sm flex items-center justify-center gap-1.5"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Logout</span>
+                </button>
+              </>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-center py-2.5 rounded-lg bg-[#0f172a] text-white font-medium text-sm"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/signup"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-center py-2.5 rounded-lg bg-amber-400 text-slate-950 font-bold text-sm"
+                >
+                  Get Started
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

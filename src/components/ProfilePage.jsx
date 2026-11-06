@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import Navbar from './Navbar';
 import { User, Mail, Calendar, LogOut } from 'lucide-react';
@@ -64,8 +64,8 @@ export default function ProfilePage() {
   }, [currentUser]);
 
   if (!currentUser) {
-    navigate('/login');
-    return null;
+    return <Navigate to="/login" replace />;
+
   }
 
   const providerId = currentUser.providerData[0]?.providerId;

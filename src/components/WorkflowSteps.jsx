@@ -1,6 +1,6 @@
 function WorkflowSteps() {
   return (
-    <section className="bg-[#f9f9ff] px-6 py-10 sm:px-10 sm:py-14 lg:min-h-[542px] lg:px-12 lg:py-7">
+    <section id="how-it-works" className="bg-[#f9f9ff] px-6 py-10 sm:px-10 sm:py-14 lg:min-h-[542px] lg:px-12 lg:py-7 scroll-mt-16">
       <div className="mx-auto max-w-[1280px]">
         <header className="mx-auto mb-9 max-w-[760px] text-center">
           <p className="text-[13px] font-semibold tracking-[0.02em] text-[#946000]">
