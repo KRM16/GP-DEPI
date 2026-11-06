@@ -12,6 +12,8 @@ import DeveloperSignup from './components/DeveloperSignup';
 import ProfilePage from './components/ProfilePage';
 import TemplatesPage from './components/TemplatesPage';
 import PricingPage from './components/PricingPage';
+import BuilderPage from './components/BuilderPage';
+import PortfolioView from './components/PortfolioView';
 
 function HomePage() {
   return (
@@ -40,6 +42,9 @@ function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/templates" element={<TemplatesPage />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/builder" element={<BuilderPage />} />
+            <Route path="/portfolio/:username" element={<PortfolioView />} />
+            <Route path="/portfolio" element={<PortfolioView />} />
             {/* Fallback to Home */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

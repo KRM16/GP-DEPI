@@ -79,7 +79,7 @@ export default function Hero() {
 
           {/* Explore Live Demo Button */}
           <Link 
-            to="/templates"
+            to="/portfolio/alex-chen"
             className="w-full sm:w-auto px-7 py-3.5 bg-[#EEF2F6] hover:bg-slate-200/80 text-slate-800 font-bold text-sm sm:text-base rounded-xl transition flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <span className="w-5 h-5 rounded-full border-2 border-slate-700 flex items-center justify-center">
