@@ -1,6 +1,11 @@
+import React from "react";
+import { Link } from "react-router-dom";
 import sarahPhoto from "../assets/sarah.jpg";
+import { useAuth } from "../AuthContext";
 
 function BottomSections() {
+  const { currentUser } = useAuth();
+
   return (
     <>
       <section className="bg-[#F9F9FF] px-5 py-10 sm:px-8">
@@ -24,11 +29,11 @@ function BottomSections() {
               className="mt-2 flex gap-1 text-[15px] text-[#815600]"
               aria-label="5 out of 5 stars"
             >
-              <span>☆</span>
-              <span>☆</span>
-              <span>☆</span>
-              <span>☆</span>
-              <span>☆</span>
+              <span>★</span>
+              <span>★</span>
+              <span>★</span>
+              <span>★</span>
+              <span>★</span>
             </div>
           </div>
 
@@ -90,9 +95,9 @@ function BottomSections() {
             </p>
 
             <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
-              <a
-                href="#connect-github"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#FCAF1E] px-6 text-[13px] font-semibold text-[#131D45] shadow-[0_5px_12px_rgba(252,175,30,0.24)] transition hover:bg-[#f5a70c]"
+              <Link
+                to={currentUser ? "/profile" : "/signup"}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#FCAF1E] px-6 text-[13px] font-semibold text-[#131D45] shadow-[0_5px_12px_rgba(252,175,30,0.24)] transition hover:bg-[#f5a70c] cursor-pointer"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -103,15 +108,15 @@ function BottomSections() {
                   <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.23-1.65-1.23-1.65-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.76 2.3 3.33 1.64.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.53 0-1.22.44-2.22 1.15-3.01-.12-.28-.5-1.43.11-2.98 0 0 .94-.3 3.06 1.15a10.65 10.65 0 0 1 5.57 0c2.12-1.45 3.05-1.15 3.05-1.15.61 1.55.23 2.7.11 2.98.72.79 1.15 1.79 1.15 3.01 0 4.3-2.61 5.25-5.1 5.52.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
                 </svg>
                 Connect GitHub Free
-              </a>
+              </Link>
 
-              <a
-                href="#sample-portfolios"
-                className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg bg-[#394568] px-5 text-[13px] font-medium text-white transition hover:bg-[#465477]"
+              <Link
+                to="/templates"
+                className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg bg-[#394568] px-5 text-[13px] font-medium text-white transition hover:bg-[#465477] cursor-pointer"
               >
                 Browse Sample Portfolios
                 <span aria-hidden="true">→</span>
-              </a>
+              </Link>
             </div>
 
             <p className="mt-4 font-mono text-[8px] leading-4 text-[#D6D9E7]">
@@ -122,10 +127,10 @@ function BottomSections() {
         </div>
       </section>
 
-      <footer className="bg-[#F0F3FF] px-5 py-6 sm:px-8">
+      <footer className="bg-[#F0F3FF] px-5 py-6 sm:px-8 border-t border-slate-200/60">
         <div className="mx-auto flex max-w-[1216px] flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-[14px] text-[#815600]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-[14px] text-[#815600] shadow-xs">
               ✦
             </span>
             <span className="text-[13px] font-semibold text-[#131D45]">
@@ -137,15 +142,18 @@ function BottomSections() {
           </div>
 
           <nav className="flex gap-5 text-[10px] text-[#45464E]">
-            <a href="#privacy" className="hover:text-[#131D45]">
-              Privacy Policy
+            <a href="/#features" className="hover:text-[#131D45]">
+              Features
             </a>
-            <a href="#terms" className="hover:text-[#131D45]">
-              Terms of Service
+            <a href="/#how-it-works" className="hover:text-[#131D45]">
+              How It Works
             </a>
-            <a href="#documentation" className="hover:text-[#131D45]">
-              Documentation
-            </a>
+            <Link to="/templates" className="hover:text-[#131D45]">
+              Templates
+            </Link>
+            <Link to="/pricing" className="hover:text-[#131D45]">
+              Pricing
+            </Link>
           </nav>
         </div>
       </footer>

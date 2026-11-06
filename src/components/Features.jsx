@@ -1,6 +1,6 @@
 function FeaturesSection() {
   return (
-    <section className="bg-[#F0F3FF] px-5 py-12 sm:px-8 lg:px-9">
+    <section id="features" className="bg-[#F0F3FF] px-5 py-12 sm:px-8 lg:px-9 scroll-mt-16">
       <div className="mx-auto max-w-[1820px]">
         <header className="mx-auto mb-10 max-w-[1100px] text-center">
           <p className="text-[13px] font-semibold text-[#815600]">
