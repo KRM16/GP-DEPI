@@ -1,48 +1,70 @@
 /**
- * AI Synthesis Service for PortfolioGenie
- * Structures real repository information into professional STAR case studies
- * without fabricating non-existent statistics or projects.
+ * Portfolio synthesis service for PortfolioGenie.
+ *
+ * NOTE: this is currently rule-based (no LLM). It only uses data that really exists on
+ * GitHub (description, language, topics, stars, forks, last update) and never invents
+ * metrics. To plug in a real LLM, call it from a backend function (never ship an API key
+ * in the browser) and keep the same return shape.
  */
 
-/**
- * Synthesizes a real repository into a structured case study
- */
-export async function synthesizeProjectCaseStudy(repo, developerName = '') {
-  const lang = repo.language || 'Code';
-  const repoName = repo.name || 'project';
-  const desc = repo.description || '';
+const SPECIAL_WORDS = { api: 'API', ui: 'UI', ux: 'UX', ai: 'AI', ml: 'ML', cli: 'CLI', js: 'JS', css: 'CSS', html: 'HTML' };
 
-  // Clean title from repo name
-  const cleanTitle = repoName
-    .split(/[-_]/)
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+export function cleanProjectTitle(repoName = 'project') {
+  return repoName
+    .split(/[-_.]+/)
+    .filter(Boolean)
+    .map((w) => SPECIAL_WORDS[w.toLowerCase()] || w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
+}
 
-  // Real GitHub metrics
+function formatMonthYear(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+function joinList(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Turn one real repository into a structured case study. */
+export async function synthesizeProjectCaseStudy(repo) {
+  const hasLang = repo.language && repo.language !== 'Other';
+  const lang = hasLang ? repo.language : '';
+  const repoName = repo.name || 'project';
+  const desc = (repo.description || '').trim();
+  const title = cleanProjectTitle(repoName);
+  const topics = Array.isArray(repo.topics) ? repo.topics : [];
+
   const stars = Number(repo.stargazers_count) || 0;
   const forks = Number(repo.forks_count) || 0;
+  const updated = formatMonthYear(repo.updated_at);
 
-  // Real STAR case study formulation based strictly on the project
-  const situation = desc 
-    ? desc 
-    : `Open-source engineering repository maintained on GitHub.`;
-  
-  const task = `Engineered ${cleanTitle} using ${lang} to deliver maintainable and modular software.`;
-  
-  const action = `Implemented codebase architecture in ${lang} utilizing Git version control, modular patterns, and continuous code revisions.`;
-  
-  const result = `${stars} GitHub stars and ${forks} forks with open-source community contributions.`;
+  const situation = desc || 'Public repository on GitHub (no description provided).';
+  const task = `Built ${title}${lang ? ` in ${lang}` : ''}${repo.fork ? ' (a fork with my own changes)' : ''}.`;
+  const action = topics.length
+    ? `Technologies and topics: ${joinList(topics.slice(0, 6))}.`
+    : lang
+      ? `Implemented in ${lang}; source code is public and versioned with Git.`
+      : 'Source code is public and versioned with Git.';
 
-  // Tech tags directly from GitHub repository topics and language
-  const tags = Array.from(new Set([
-    lang,
-    ...(Array.isArray(repo.topics) ? repo.topics : [])
-  ])).filter(Boolean);
+  const resultParts = [];
+  if (stars > 0) resultParts.push(`${stars} GitHub star${stars === 1 ? '' : 's'}`);
+  if (forks > 0) resultParts.push(`${forks} fork${forks === 1 ? '' : 's'}`);
+  const result = resultParts.length
+    ? resultParts.join(' and ')
+    : updated
+      ? `Last updated ${updated}`
+      : 'Public repository';
+
+  const tags = Array.from(new Set([lang, ...topics])).filter(Boolean);
 
   return {
     id: repo.id || repoName,
-    repoName: repo.name,
-    title: cleanTitle,
+    repoName,
+    title,
     headline: desc || 'Public engineering repository',
     situation,
     task,
@@ -51,57 +73,46 @@ export async function synthesizeProjectCaseStudy(repo, developerName = '') {
     tags,
     stars,
     forks,
-    githubUrl: repo.html_url || `https://github.com`,
+    githubUrl: repo.html_url || 'https://github.com',
     liveUrl: repo.homepage || null,
-    latencyMetric: result,
-    testCoverage: null
   };
 }
 
-/**
- * Synthesize complete portfolio data from GitHub profile and selected repos
- */
-export async function generateFullPortfolio({ 
-  profile, 
-  selectedRepos = [], 
-  template = 'bento-architect', 
-  primaryRole = 'Software Engineer' 
+/** Build the complete portfolio object from a GitHub profile and the selected repos. */
+export async function generateFullPortfolio({
+  profile,
+  selectedRepos = [],
+  template = 'bento-architect',
+  primaryRole = 'Software Engineer',
 }) {
-  // Map strictly over the user's selected repositories
-  const projects = await Promise.all(
-    selectedRepos.map(repo => synthesizeProjectCaseStudy(repo, profile.name || profile.login))
-  );
+  const projects = await Promise.all(selectedRepos.map((repo) => synthesizeProjectCaseStudy(repo)));
 
-  // Exact developer information from GitHub
   const username = profile.login || '';
-  const name = profile.name || profile.login || 'Developer';
-  const avatar = profile.avatar_url || ''; // Exact GitHub avatar URL
-  const bio = profile.bio || '';
-  const location = profile.location || '';
-  const blog = profile.blog || '';
-  const githubUrl = profile.html_url || `https://github.com/${username}`;
+  const now = new Date().toISOString();
 
-  // Calculate real stars and forks strictly from selected repos
-  const totalStars = projects.reduce((acc, p) => acc + (p.stars || 0), 0);
-  const totalForks = projects.reduce((acc, p) => acc + (p.forks || 0), 0);
-  const languages = Array.from(new Set(selectedRepos.map(r => r.language).filter(l => l && l !== 'Other')));
+  const totalStars = projects.reduce((acc, p) => acc + p.stars, 0);
+  const totalForks = projects.reduce((acc, p) => acc + p.forks, 0);
+  const languages = Array.from(
+    new Set(selectedRepos.map((r) => r.language).filter((l) => l && l !== 'Other'))
+  );
 
   return {
     id: `portfolio-${username}-${Date.now()}`,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
     template,
     developer: {
       username,
-      name,
-      avatar,
-      bio,
+      name: profile.name || username || 'Developer',
+      avatar: profile.avatar_url || '',
+      bio: profile.bio || '',
       role: primaryRole,
-      location,
+      location: profile.location || '',
       email: profile.email || '',
-      githubUrl,
-      blog,
+      githubUrl: profile.html_url || `https://github.com/${username}`,
+      blog: profile.blog || '',
       publicReposCount: profile.public_repos || selectedRepos.length,
-      followersCount: profile.followers || 0
+      followersCount: profile.followers || 0,
     },
     projects,
     stats: {
@@ -109,38 +120,56 @@ export async function generateFullPortfolio({
       totalForks,
       languages,
       publicRepos: profile.public_repos || selectedRepos.length,
-      followers: profile.followers || 0
-    }
+      followers: profile.followers || 0,
+    },
   };
 }
 
+function titleCase(text) {
+  return text.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /**
- * AI Copilot chat assistant to refine bio or role
+ * Simple rule-based copilot to refine bio or role.
+ * Returns { type, reply, newBio?, newRole? }.
  */
 export async function askAiCopilot({ message, currentPortfolio }) {
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await new Promise((resolve) => setTimeout(resolve, 400));
 
-  const lower = message.toLowerCase();
+  const text = message.trim();
+  const lower = text.toLowerCase();
+  const { developer, stats } = currentPortfolio;
+  const role = developer.role || 'Software Engineer';
 
-  if (lower.includes('bio') || lower.includes('about')) {
-    const role = currentPortfolio.developer.role || 'Software Engineer';
+  // "Refocus target role on senior distributed systems."  ->  role
+  if (/(headline|title|role)/.test(lower)) {
+    const match = text.match(/\b(?:on|as|to)\s+(.+?)[.!?]*$/i);
+    const focus = match ? titleCase(match[1].trim()) : '';
+    if (focus && focus.length <= 60) {
+      return { type: 'update_role', reply: `Target role updated to "${focus}".`, newRole: focus };
+    }
     return {
-      type: 'update_bio',
-      reply: `I have updated your developer bio to emphasize engineering impact and problem-solving skills.`,
-      newBio: `${role} specializing in clean code architecture, problem-solving, and building reliable modern applications.`
+      type: 'general',
+      reply: 'Tell me the role you want, e.g. "Change my role to Backend Developer".',
     };
   }
 
-  if (lower.includes('headline') || lower.includes('title') || lower.includes('role')) {
+  if (/(bio|about)/.test(lower)) {
+    const langs = (stats.languages || []).slice(0, 3);
+    const stack = langs.length ? ` working with ${joinList(langs)}` : '';
+    const repos = developer.publicReposCount
+      ? ` ${developer.publicReposCount} public repositories on GitHub.`
+      : '';
     return {
-      type: 'update_role',
-      reply: `Target headline updated successfully.`,
-      newRole: `${currentPortfolio.developer.role} | Open-Source Contributor`
+      type: 'update_bio',
+      reply: 'I rewrote your bio using the languages and repository count from your GitHub profile.',
+      newBio: `${role}${stack}.${repos}`.replace('..', '.').trim(),
     };
   }
 
   return {
     type: 'general',
-    reply: `I have analyzed your GitHub repositories and prepared your STAR case studies. You can ask me to adjust your bio, role, or technical focus anytime!`
+    reply:
+      'I can currently update your bio ("polish my bio") or your target role ("change my role to Backend Developer").',
   };
 }

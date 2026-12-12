@@ -1,13 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import { 
   Check, 
-  Sparkles, 
-  HelpCircle, 
   ShieldCheck, 
   Zap, 
-  ArrowRight,
   ChevronDown,
   Star
 } from 'lucide-react';

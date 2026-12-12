@@ -1,183 +1,247 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import { useAuth } from '../AuthContext';
 import { fetchGitHubProfile, fetchGitHubRepos } from '../services/githubService';
 import { generateFullPortfolio, askAiCopilot } from '../services/aiService';
-import { 
-  Sparkles, 
-  GitFork, 
-  Star, 
-  Check, 
-  ArrowRight, 
-  RefreshCw, 
-  ExternalLink, 
-  Bot, 
-  Send, 
-  FolderGit2, 
-  Sliders, 
-  Eye, 
-  CheckCircle2, 
-  AlertCircle 
+import { saveLocal, saveRemote, loadLocal, loadRemote, pickNewest } from '../services/portfolioService';
+import {
+  Sparkles,
+  GitFork,
+  Star,
+  Check,
+  ArrowRight,
+  RefreshCw,
+  ExternalLink,
+  Bot,
+  Send,
+  FolderGit2,
+  Sliders,
+  Eye,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
-import { ALL_TEMPLATES } from './TemplatesPage';
+import { ALL_TEMPLATES } from '../data/templates';
+
+const MAX_PROJECTS = 4;
+
+const ROLE_OPTIONS = [
+  'Full-Stack Engineer',
+  'Frontend Developer',
+  'Backend Developer',
+  'Mobile Developer',
+  'DevOps Engineer',
+  'AI / ML Engineer',
+];
+
+// Roles chosen on the signup page -> Builder options
+const SIGNUP_ROLE_MAP = {
+  Frontend: 'Frontend Developer',
+  Backend: 'Backend Developer',
+  'Full-Stack': 'Full-Stack Engineer',
+  Mobile: 'Mobile Developer',
+  DevOps: 'DevOps Engineer',
+  'AI / ML': 'AI / ML Engineer',
+};
+
+function getInitialRole() {
+  try {
+    return SIGNUP_ROLE_MAP[localStorage.getItem('pg_pref_role')] || ROLE_OPTIONS[0];
+  } catch {
+    return ROLE_OPTIONS[0];
+  }
+}
+
+const LAST_USER_KEY = 'pg_last_gh_user';
+
+function getLastUser() {
+  try {
+    return localStorage.getItem(LAST_USER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function BuilderPage() {
-  const { currentUser } = useAuth();
-  const navigate = useNavigate();
+  const { currentUser, githubUsername } = useAuth();
   const [searchParams] = useSearchParams();
   const queryTemplate = searchParams.get('template');
+  // /builder?user=<name> => edit that user's existing portfolio (opened from "Customize")
+  const editUser = searchParams.get('user') || '';
 
-  // Detect username from current authenticated session
-  const getInitialUser = () => {
-    if (currentUser) {
-      if (currentUser.reloadUserInfo?.screenName) {
-        return currentUser.reloadUserInfo.screenName;
-      }
-      const ghProvider = currentUser.providerData?.find(p => p.providerId === 'github.com');
-      if (ghProvider?.displayName) return ghProvider.displayName;
-      if (currentUser.displayName) return currentUser.displayName;
-      if (currentUser.email) return currentUser.email.split('@')[0];
-    }
-    return '';
-  };
-
-  // State
-  const [username, setUsername] = useState(getInitialUser());
+  // Only a real GitHub username is pre-filled (never guessed from email / display name)
+  const [username, setUsername] = useState(editUser || githubUsername || getLastUser());
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [notice, setNotice] = useState('');
   const [profile, setProfile] = useState(null);
   const [repos, setRepos] = useState([]);
   const [selectedRepoIds, setSelectedRepoIds] = useState([]);
-  const [selectedTemplate, setSelectedTemplate] = useState(queryTemplate || 'bento-architect');
-  const [primaryRole, setPrimaryRole] = useState('Full-Stack Engineer');
+  const [selectedTemplate, setSelectedTemplate] = useState(
+    ALL_TEMPLATES.some((t) => t.id === queryTemplate) ? queryTemplate : 'bento-architect'
+  );
+  const [primaryRole, setPrimaryRole] = useState(getInitialRole);
 
-  // AI Pipeline states
+  // Generation pipeline
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generatedPortfolio, setGeneratedPortfolio] = useState(null);
+  const [publishStatus, setPublishStatus] = useState('idle'); // idle | published | local
 
-  // AI Copilot state
+  // Copilot
   const [chatMessages, setChatMessages] = useState([
-    { 
-      sender: 'ai', 
-      text: 'Hi! I am your PortfolioGenie AI Copilot. Once we fetch your repos, I will synthesize your real GitHub data into STAR format. You can also ask me to adjust your bio or tone anytime!' 
+    {
+      sender: 'ai',
+      text: 'Hi! I am the PortfolioGenie assistant (beta). Fetch your repos and generate your portfolio, then ask me to polish your bio or change your target role.'
     }
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
 
-  // Sync template from URL query param if changed
-  useEffect(() => {
-    if (queryTemplate) {
-      setSelectedTemplate(queryTemplate);
-    }
-  }, [queryTemplate]);
+  // Cancels in-flight GitHub requests when a newer one starts (or on unmount)
+  const abortRef = useRef(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Sync username if currentUser loads later
-  useEffect(() => {
-    if (currentUser && !username) {
-      const detected = getInitialUser();
-      if (detected) {
-        setUsername(detected);
-        handleFetchGithub(detected);
-      }
-    }
-  }, [currentUser]);
-
-  // Initial fetch on mount if username exists
-  useEffect(() => {
-    if (username) {
-      handleFetchGithub(username);
-    }
-  }, []);
-
-  const handleFetchGithub = async (userToFetch) => {
-    const targetUser = (userToFetch || username || '').trim();
+  const handleFetchGithub = useCallback(async (userToFetch, existing = null) => {
+    const targetUser = (userToFetch || '').trim();
     if (!targetUser) {
       setProfileError('Please enter a GitHub username to inspect.');
       return;
     }
 
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setProfileError('');
+    setNotice('');
     setLoadingProfile(true);
     setProfile(null);
     setRepos([]);
     setSelectedRepoIds([]);
     setGeneratedPortfolio(null);
+    setPublishStatus('idle');
 
     try {
-      const prof = await fetchGitHubProfile(targetUser);
+      const [prof, userRepos] = await Promise.all([
+        fetchGitHubProfile(targetUser, { signal: controller.signal }),
+        fetchGitHubRepos(targetUser, { signal: controller.signal }),
+      ]);
+      if (controller.signal.aborted) return;
+
       setProfile(prof);
-
-      const userRepos = await fetchGitHubRepos(targetUser);
+      try {
+        localStorage.setItem(LAST_USER_KEY, prof.login);
+      } catch {
+        /* ignore */
+      }
       setRepos(userRepos);
-
-      // Select up to top 3 real repos if any exist
-      if (userRepos && userRepos.length > 0) {
-        setSelectedRepoIds(userRepos.slice(0, 3).map(r => r.id));
+      if (existing && existing.developer?.username?.toLowerCase() === prof.login.toLowerCase()) {
+        // Editing an existing portfolio: restore its choices
+        const ids = existing.projects.map((p) => p.id).filter((id) => userRepos.some((r) => r.id === id));
+        setSelectedRepoIds(ids);
+        setSelectedTemplate(existing.template);
+        setPrimaryRole(existing.developer.role);
+        setGeneratedPortfolio(existing);
+        setChatMessages((prev) => [
+          ...prev,
+          { sender: 'ai', text: 'Your current portfolio is loaded. Change the repos, template or role and press Generate, or ask me to polish your bio.' },
+        ]);
+      } else {
+        // Pre-select up to 3 repos (most recently updated, originals first)
+        const preferred = [...userRepos.filter((r) => !r.fork), ...userRepos.filter((r) => r.fork)];
+        setSelectedRepoIds(preferred.slice(0, 3).map((r) => r.id));
       }
     } catch (err) {
+      if (err?.name === 'AbortError') return;
       console.error(err);
       setProfileError(err.message || 'Error connecting to GitHub API');
     } finally {
-      setLoadingProfile(false);
+      if (!controller.signal.aborted) setLoadingProfile(false);
     }
-  };
+  }, []);
+
+  // Auto-load once when we already know the GitHub username
+  const didAutoFetch = useRef(false);
+  useEffect(() => {
+    const target = editUser || githubUsername;
+    if (didAutoFetch.current || !target) return;
+    didAutoFetch.current = true;
+    (async () => {
+      let existing = null;
+      if (editUser) existing = pickNewest(loadLocal(editUser), await loadRemote(editUser));
+      handleFetchGithub(target, existing);
+    })();
+  }, [editUser, githubUsername, handleFetchGithub]);
 
   const toggleRepoSelection = (id) => {
+    setNotice('');
     if (selectedRepoIds.includes(id)) {
-      setSelectedRepoIds(selectedRepoIds.filter(item => item !== id));
-    } else {
-      if (selectedRepoIds.length >= 4) {
-        alert('You can select up to 4 showcase projects for optimal recruiter readability.');
-        return;
-      }
-      setSelectedRepoIds([...selectedRepoIds, id]);
+      setSelectedRepoIds(selectedRepoIds.filter((item) => item !== id));
+      return;
     }
+    if (selectedRepoIds.length >= MAX_PROJECTS) {
+      setNotice(`You can select up to ${MAX_PROJECTS} showcase projects for optimal recruiter readability.`);
+      return;
+    }
+    setSelectedRepoIds([...selectedRepoIds, id]);
   };
 
+  const persist = useCallback(
+    async (portfolio) => {
+      saveLocal(portfolio);
+      if (currentUser) {
+        const ok = await saveRemote(portfolio, currentUser.uid);
+        setPublishStatus(ok ? 'published' : 'local');
+      } else {
+        setPublishStatus('local');
+      }
+    },
+    [currentUser]
+  );
+
   const handleRunAiPipeline = async () => {
-    if (!profile) return;
+    if (!profile || isGenerating) return;
+    if (selectedRepoIds.length === 0) {
+      setNotice('Select at least one repository first.');
+      return;
+    }
+    setNotice('');
     setIsGenerating(true);
     setGenerationStep(1);
 
-    const selectedRepos = repos.filter(r => selectedRepoIds.includes(r.id));
+    const selectedRepos = repos.filter((r) => selectedRepoIds.includes(r.id));
 
     try {
-      await new Promise(r => setTimeout(r, 450));
+      await sleep(300);
       setGenerationStep(2);
-
-      await new Promise(r => setTimeout(r, 550));
+      await sleep(300);
       setGenerationStep(3);
 
       const portfolio = await generateFullPortfolio({
         profile,
         selectedRepos,
         template: selectedTemplate,
-        primaryRole
+        primaryRole,
       });
 
       setGenerationStep(4);
-      await new Promise(r => setTimeout(r, 350));
-
       setGeneratedPortfolio(portfolio);
+      await persist(portfolio);
 
-      // Save to localStorage
-      localStorage.setItem(`pg_portfolio_${portfolio.developer.username}`, JSON.stringify(portfolio));
-      localStorage.setItem('pg_latest_portfolio', JSON.stringify(portfolio));
-
-      const chosenTmpl = ALL_TEMPLATES.find(t => t.id === selectedTemplate)?.title || selectedTemplate;
-      setChatMessages(prev => [
+      const chosenTmpl = ALL_TEMPLATES.find((t) => t.id === selectedTemplate)?.title || selectedTemplate;
+      setChatMessages((prev) => [
         ...prev,
-        { 
-          sender: 'ai', 
-          text: `🎉 Portfolio built with "${chosenTmpl}" layout using real GitHub data from @${profile.login}! You can preview it live or ask me to tweak anything.` 
+        {
+          sender: 'ai',
+          text: `Portfolio built with the "${chosenTmpl}" layout using real GitHub data from @${profile.login}. Preview it, or ask me to tweak your bio or role.`
         }
       ]);
     } catch (err) {
       console.error('Generation failed:', err);
-      alert('Error generating portfolio. Please try again.');
+      setNotice('Error generating portfolio. Please try again.');
     } finally {
       setIsGenerating(false);
     }
@@ -185,41 +249,38 @@ export default function BuilderPage() {
 
   const handleSendCopilot = async (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !generatedPortfolio || chatLoading) return;
+    const userText = chatInput.trim();
+    if (!userText || chatLoading) return;
 
-    const userText = chatInput;
-    setChatMessages(prev => [...prev, { sender: 'user', text: userText }]);
+    setChatMessages((prev) => [...prev, { sender: 'user', text: userText }]);
     setChatInput('');
+
+    if (!generatedPortfolio) {
+      setChatMessages((prev) => [
+        ...prev,
+        { sender: 'ai', text: 'Generate your portfolio first, then I can tweak it.' }
+      ]);
+      return;
+    }
+
     setChatLoading(true);
-
     try {
-      const response = await askAiCopilot({
-        message: userText,
-        currentPortfolio: generatedPortfolio
-      });
+      const response = await askAiCopilot({ message: userText, currentPortfolio: generatedPortfolio });
 
-      if (response.newBio) {
-        const updated = {
-          ...generatedPortfolio,
-          developer: { ...generatedPortfolio.developer, bio: response.newBio }
-        };
+      const developer = { ...generatedPortfolio.developer };
+      if (response.newBio) developer.bio = response.newBio;
+      if (response.newRole) developer.role = response.newRole;
+
+      if (response.newBio || response.newRole) {
+        const updated = { ...generatedPortfolio, developer, updatedAt: new Date().toISOString() };
         setGeneratedPortfolio(updated);
-        localStorage.setItem(`pg_portfolio_${updated.developer.username}`, JSON.stringify(updated));
+        await persist(updated);
       }
 
-      if (response.newRole) {
-        const updated = {
-          ...generatedPortfolio,
-          developer: { ...generatedPortfolio.developer, role: response.newRole }
-        };
-        setGeneratedPortfolio(updated);
-        localStorage.setItem(`pg_portfolio_${updated.developer.username}`, JSON.stringify(updated));
-      }
-
-      setChatMessages(prev => [...prev, { sender: 'ai', text: response.reply }]);
+      setChatMessages((prev) => [...prev, { sender: 'ai', text: response.reply }]);
     } catch (err) {
       console.error(err);
-      setChatMessages(prev => [...prev, { sender: 'ai', text: 'Error processing request. Please try again.' }]);
+      setChatMessages((prev) => [...prev, { sender: 'ai', text: 'Error processing request. Please try again.' }]);
     } finally {
       setChatLoading(false);
     }
@@ -305,7 +366,7 @@ export default function BuilderPage() {
             </form>
 
             {profileError && (
-              <div className="mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+              <div role="alert" className="mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{profileError}</span>
               </div>
@@ -342,7 +403,7 @@ export default function BuilderPage() {
                 <Sliders className="w-4 h-4 text-slate-700" />
                 2. Select Showcase Projects ({selectedRepoIds.length} selected)
               </span>
-              <span className="text-xs text-slate-400">Up to 4 projects</span>
+              <span className="text-xs text-slate-400">Up to {MAX_PROJECTS} projects</span>
             </div>
             <p className="text-xs text-slate-500 mb-4">
               Real repositories fetched from your GitHub account to showcase in your portfolio.
@@ -368,7 +429,16 @@ export default function BuilderPage() {
                   return (
                     <div
                       key={repo.id}
+                      role="checkbox"
+                      aria-checked={isSelected}
+                      tabIndex={0}
                       onClick={() => toggleRepoSelection(repo.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault();
+                          toggleRepoSelection(repo.id);
+                        }
+                      }}
                       className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                         isSelected 
                           ? 'border-amber-400 bg-amber-50/40 shadow-xs' 
@@ -413,6 +483,13 @@ export default function BuilderPage() {
             )}
           </div>
 
+          {notice && (
+            <div role="alert" className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{notice}</span>
+            </div>
+          )}
+
           {/* Template & Target Role Selection */}
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
             <span className="text-xs font-mono font-bold text-slate-500 uppercase tracking-wider block mb-3">
@@ -429,11 +506,9 @@ export default function BuilderPage() {
                   onChange={(e) => setPrimaryRole(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white outline-none focus:border-blue-500"
                 >
-                  <option value="Full-Stack Engineer">Full-Stack Engineer</option>
-                  <option value="Frontend Developer">Frontend Developer</option>
-                  <option value="Backend Developer">Backend Developer</option>
-                  <option value="Mobile Developer">Mobile Developer</option>
-                  <option value="AI / ML Engineer">AI / ML Engineer</option>
+                  {ROLE_OPTIONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
                 </select>
               </div>
 
@@ -459,7 +534,7 @@ export default function BuilderPage() {
             <button
               type="button"
               onClick={handleRunAiPipeline}
-              disabled={isGenerating || !profile}
+              disabled={isGenerating || !profile || selectedRepoIds.length === 0}
               className="w-full py-4 px-6 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4 fill-current" />
@@ -507,7 +582,7 @@ export default function BuilderPage() {
                   <Bot className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold leading-tight">Genie AI Copilot</h3>
+                  <h3 className="text-xs font-bold leading-tight">Genie Assistant (beta)</h3>
                   <p className="text-[10px] text-slate-400">Technical career advisor</p>
                 </div>
               </div>
@@ -517,7 +592,7 @@ export default function BuilderPage() {
             </div>
 
             {/* Chat Messages */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs">
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs" aria-live="polite">
               {chatMessages.map((msg, idx) => (
                 <div 
                   key={idx}
@@ -551,10 +626,10 @@ export default function BuilderPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setChatInput('Refocus target role on senior distributed systems.')}
+                onClick={() => setChatInput('Change my role to Backend Developer')}
                 className="text-[10px] font-medium bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 transition"
               >
-                ⚡ Refocus Role
+                ⚡ Change Role
               </button>
             </div>
 
@@ -564,12 +639,14 @@ export default function BuilderPage() {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask Genie to tweak bio, case studies, or tone..."
+                placeholder="e.g. polish my bio, or change my role to Backend Developer"
+                aria-label="Message the assistant"
                 className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:border-blue-500 outline-none"
               />
               <button
                 type="submit"
                 disabled={chatLoading || !chatInput.trim()}
+                aria-label="Send"
                 className="p-2 rounded-xl bg-[#0f172a] text-white hover:bg-slate-800 transition disabled:opacity-40"
               >
                 <Send className="w-3.5 h-3.5" />
@@ -590,7 +667,14 @@ export default function BuilderPage() {
                 </span>
               </div>
               <p className="text-xs text-emerald-800 leading-relaxed">
-                Synthesized <b>{generatedPortfolio.projects.length} showcase projects</b> into the <b>{generatedPortfolio.template}</b> template.
+                Built <b>{generatedPortfolio.projects.length} showcase projects</b> into the <b>{generatedPortfolio.template}</b> template.
+              </p>
+              <p className="text-[11px] text-emerald-800">
+                {publishStatus === 'published'
+                  ? 'Published: your public link works for anyone.'
+                  : currentUser
+                    ? 'Saved on this device only (could not publish online — check that Firestore is enabled).'
+                    : 'Saved on this device only. Sign in before generating to get a link you can share.'}
               </p>
               <Link
                 to={`/portfolio/${generatedPortfolio.developer.username}`}

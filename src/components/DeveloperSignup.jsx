@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { authErrorMessage } from '../utils/authErrors';
 
 const roles = ['Frontend', 'Backend', 'Full-Stack', 'Mobile', 'DevOps', 'AI / ML'];
 
@@ -10,8 +11,7 @@ export default function DeveloperSignup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [junior, setJunior] = useState(true);
-  const [agreed, setAgreed] = useState(true);
+  const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   
@@ -20,7 +20,7 @@ export default function DeveloperSignup() {
 
   useEffect(() => {
     if (currentUser) {
-      navigate('/profile');
+      navigate('/builder', { replace: true });
     }
   }, [currentUser, navigate]);
 
@@ -30,17 +30,18 @@ export default function DeveloperSignup() {
       setError('Please agree to the Terms of Service and Privacy Policy.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     setError('');
     setLoading(true);
     try {
+      // Remember the chosen role so AI Studio can pre-select it
+      try { localStorage.setItem('pg_pref_role', role); } catch { /* ignore */ }
       await signup(email, password, name);
-      navigate("/");
     } catch (err) {
-      setError('Failed to create account. Email might be already in use.');
+      setError(authErrorMessage(err, 'Failed to create account. Please try again.'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -51,10 +52,10 @@ export default function DeveloperSignup() {
     setError('');
     setLoading(true);
     try {
+      try { localStorage.setItem('pg_pref_role', role); } catch { /* ignore */ }
       await loginWithGithub();
-      navigate("/");
     } catch (err) {
-      setError('Failed to sign in with GitHub.');
+      setError(authErrorMessage(err, 'Failed to sign in with GitHub.'));
       console.error(err);
     } finally {
       setLoading(false);
@@ -70,37 +71,22 @@ export default function DeveloperSignup() {
         </Link>
         <nav className="flex gap-6 text-sm text-slate-500">
           <Link to="/" className="hover:text-[#111827] transition-colors">Back to Home</Link>
-          <a href="#" className="hover:text-[#111827] transition-colors">Need help?</a>
+          <Link to="/help" className="hover:text-[#111827] transition-colors">Need help?</Link>
         </nav>
       </header>
 
       <main className="flex-1 px-6 lg:px-16 py-8 grid lg:grid-cols-[1fr_1.7fr_1.1fr] gap-8 items-center max-w-[1400px] mx-auto w-full">
         <aside className="space-y-6 order-2 lg:order-1">
           <div className="bg-white rounded-2xl shadow-sm p-6">
-            <div className="flex items-center gap-2">
-              <span className="text-[#f2a516] tracking-widest">★★★★★</span>
-              <span className="font-semibold">4.9/5</span>
-            </div>
-            <h3 className="mt-4 text-lg font-semibold leading-snug">Vetted by 12,000+ Engineers</h3>
-            <p className="mt-1 text-sm text-slate-400">From junior bootcamps to senior staff engineers at top tech hubs.</p>
-            <div className="flex items-center mt-4">
-              <span className="w-9 h-9 rounded-full bg-slate-400 border-2 border-white"></span>
-              <span className="w-9 h-9 rounded-full bg-slate-600 border-2 border-white -ml-2"></span>
-              <span className="w-9 h-9 rounded-full bg-slate-500 border-2 border-white -ml-2"></span>
-              <span className="w-9 h-9 rounded-full bg-[#1b2557] text-white text-[10px] font-semibold grid place-items-center border-2 border-white -ml-2">+8k</span>
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4 font-['JetBrains_Mono',monospace] text-[11px]">
-              <span className="px-2 py-1 rounded bg-slate-100 text-slate-600">Stripe</span>
-              <span className="px-2 py-1 rounded bg-slate-100 text-slate-600">Datadog</span>
-              <span className="px-2 py-1 rounded bg-slate-100 text-slate-600">Vercel</span>
-              <span className="px-2 py-1 rounded bg-slate-100 text-slate-600">Shopify</span>
-            </div>
+            <span className="font-['JetBrains_Mono',monospace] text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Free · Beta</span>
+            <h3 className="mt-4 text-lg font-semibold leading-snug">Your GitHub, as a portfolio</h3>
+            <p className="mt-1 text-sm text-slate-400">Built for juniors, bootcamp grads and career switchers who already have projects on GitHub.</p>
           </div>
           <div className="flex items-center gap-4 px-2">
             <span className="w-12 h-12 rounded-xl bg-emerald-900 text-emerald-300 grid place-items-center text-xl">🚀</span>
             <div>
-              <div className="text-lg font-semibold">3.8x More Callbacks</div>
-              <div className="text-sm text-slate-400">vs. standard PDF resumes</div>
+              <div className="text-lg font-semibold">Ready in about a minute</div>
+              <div className="text-sm text-slate-400">Pick repos, pick a template, share the link</div>
             </div>
           </div>
         </aside>
@@ -136,7 +122,7 @@ export default function DeveloperSignup() {
             <span className="flex-1 h-px bg-slate-200"></span>OR CREATE WITH EMAIL<span className="flex-1 h-px bg-slate-200"></span>
           </div>
 
-          <form onSubmit={handleSubmit} method="post" action="/">
+          <form onSubmit={handleSubmit}>
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="block">
                 <span className="text-xs font-semibold">Developer Name</span>
@@ -204,6 +190,7 @@ export default function DeveloperSignup() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
                   className="text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
                 >
@@ -219,25 +206,8 @@ export default function DeveloperSignup() {
               <span className={`h-1 rounded ${password.length >= 12 ? 'bg-[#111827]' : 'bg-slate-200'}`}></span>
             </div>
             <div className="mt-2 flex justify-between font-['JetBrains_Mono',monospace] text-[11px] text-slate-500">
-              <span>◎ {password.length >= 12 ? 'Strong Password' : password.length >= 6 ? 'Good Password' : 'Weak Password'}</span>
-              <span>12+ chars, mixed casing &amp; symbols</span>
-            </div>
-
-            <div className="mt-5 flex items-center gap-3 bg-[#f2a516]/10 rounded-xl p-3">
-              <span className="w-9 h-9 rounded-lg bg-[#f2a516]/20 grid place-items-center">🎓</span>
-              <div className="flex-1">
-                <div className="text-sm font-semibold">Early-Career &amp; Junior Boost</div>
-                <div className="text-xs text-slate-500">Enables guided project framing prompts</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setJunior(!junior)}
-                className={`w-11 h-6 rounded-full p-0.5 flex transition-colors cursor-pointer ${
-                  junior ? 'bg-[#f2a516] justify-end' : 'bg-slate-300 justify-start'
-                }`}
-              >
-                <span className="w-5 h-5 rounded-full bg-white"></span>
-              </button>
+              <span>◎ {password.length >= 12 ? 'Strong Password' : password.length >= 8 ? 'Good Password' : 'Too short'}</span>
+              <span>8+ characters (12+ is stronger)</span>
             </div>
 
             <label className="mt-5 flex gap-3 text-xs text-slate-500 cursor-pointer">
@@ -247,7 +217,7 @@ export default function DeveloperSignup() {
                 onChange={() => setAgreed(!agreed)}
                 className="mt-0.5 w-4 h-4 accent-blue-600 cursor-pointer shrink-0"
               />
-              <span>I agree to the <b className="text-[#111827] font-medium">Terms of Service</b>, <b className="text-[#111827] font-medium">Privacy Policy</b>, and authorized GitHub read caching.</span>
+              <span>I agree to the <Link to="/terms" className="text-[#111827] font-medium underline">Terms of Service</Link> and <Link to="/privacy" className="text-[#111827] font-medium underline">Privacy Policy</Link>.</span>
             </label>
 
             <button
@@ -260,7 +230,7 @@ export default function DeveloperSignup() {
 
             <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
               <span>Already have an account? <Link to="/login" className="text-[#111827] font-semibold hover:underline">Log in here</Link></span>
-              <span className="font-['JetBrains_Mono',monospace] text-[11px]">● Systems 100% Operational</span>
+              
             </div>
           </form>
         </section>
@@ -278,33 +248,33 @@ export default function DeveloperSignup() {
                 <span className="text-slate-500">▣</span>
                 <div>
                   <div className="font-semibold">Auto-Parse Tech Stacks</div>
-                  <div className="text-xs text-slate-400">Extracts package.json, Docker, and CI metrics automatically.</div>
+                  <div className="text-xs text-slate-400">Reads your public repos: languages, topics, stars and forks.</div>
                 </div>
               </li>
               <li className="flex gap-3">
                 <span className="text-[#f2a516]">◉</span>
                 <div>
                   <div className="font-semibold">STAR Framework Case Studies</div>
-                  <div className="text-xs text-slate-400">Turns messy commit logs into engineering problem-solving narratives.</div>
+                  <div className="text-xs text-slate-400">Turns each repository into a structured project write-up.</div>
                 </div>
               </li>
               <li className="flex gap-3">
                 <span className="text-slate-500">⋖</span>
                 <div>
-                  <div className="font-semibold">SEO &amp; OpenGraph Cards</div>
-                  <div className="text-xs text-slate-400">Ready-to-share social previews built for Twitter and LinkedIn recruiters.</div>
+                  <div className="font-semibold">Shareable Portfolio Link</div>
+                  <div className="text-xs text-slate-400">One public URL you can put on your CV and LinkedIn.</div>
                 </div>
               </li>
             </ul>
-            <div className="mt-5 rounded-xl bg-[#1b2557] text-white p-4 font-['JetBrains_Mono',monospace] text-[11px] leading-relaxed">
+            <div aria-label="Example output" className="mt-5 rounded-xl bg-[#1b2557] text-white p-4 font-['JetBrains_Mono',monospace] text-[11px] leading-relaxed">
               <div className="flex gap-1.5 mb-3">
                 <i className="w-2 h-2 rounded-full bg-red-400"></i>
                 <i className="w-2 h-2 rounded-full bg-[#f2a516]"></i>
                 <i className="w-2 h-2 rounded-full bg-green-400"></i>
-                <span className="ml-2 text-slate-400">analysis-daemon.sh</span>
+                <span className="ml-2 text-slate-400">example-output.sh</span>
               </div>
-              <div>$ analyzing repo: alexchen/distributed-cache</div>
-              <div className="text-green-300">+ Found 14 microservices, 94% test cov.</div>
+              <div>$ analyze --repo your-username/your-project</div>
+              <div className="text-green-300">+ language, topics, stars, forks, last update</div>
             </div>
           </div>
           <div className="bg-white/80 rounded-2xl shadow-sm p-5 flex gap-4 items-start">
@@ -318,10 +288,10 @@ export default function DeveloperSignup() {
       </main>
 
       <footer className="flex justify-between px-6 lg:px-16 py-5 text-xs text-slate-400">
-        <span>© 2025 PortfolioGenie Inc. Engineered for developers.</span>
+        <span>© {new Date().getFullYear()} PortfolioGenie. Engineered for developers.</span>
         <span className="flex gap-4">
-          <a href="#" className="hover:text-[#111827] transition-colors">Privacy</a>
-          <a href="#" className="hover:text-[#111827] transition-colors">Terms</a>
+          <Link to="/privacy" className="hover:text-[#111827] transition-colors">Privacy</Link>
+          <Link to="/terms" className="hover:text-[#111827] transition-colors">Terms</Link>
         </span>
       </footer>
     </div>
