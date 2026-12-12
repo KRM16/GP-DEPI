@@ -4,10 +4,11 @@ import { Sparkles } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { fetchGitHubProfile, fetchGitHubRepos, cleanUsername } from '../services/githubService';
 import { generateFullPortfolio } from '../services/aiService';
-import { loadLocal, loadRemote, pickNewest } from '../services/portfolioService';
+import { loadLocal, loadRemote, pickNewest, saveLocal, saveRemote } from '../services/portfolioService';
 import TerminalTemplate from './portfolio/TerminalTemplate';
 import MinimalTemplate from './portfolio/MinimalTemplate';
 import BentoTemplate from './portfolio/BentoTemplate';
+import TemplateSwitcher from './portfolio/TemplateSwitcher';
 
 async function resolvePortfolio(username) {
   // No username in the URL: show the latest portfolio generated on this device
@@ -28,7 +29,8 @@ async function resolvePortfolio(username) {
   const [profile, repos] = await Promise.all([fetchGitHubProfile(clean), fetchGitHubRepos(clean)]);
   return generateFullPortfolio({
     profile,
-    selectedRepos: repos.filter((r) => !r.fork).slice(0, 4),
+    allRepos: repos,
+    selectedRepos: repos.filter((r) => !r.fork).slice(0, 6),
     template: 'bento-architect',
     primaryRole: 'Software Engineer',
   });
@@ -40,7 +42,7 @@ export default function PortfolioView() {
   // Result is tagged with the username it belongs to, so "loading" is derived (no setState in effect)
   const [result, setResult] = useState({ key: null, portfolio: null, error: '' });
   const [copied, setCopied] = useState(false);
-  const { githubUsername } = useAuth();
+  const { githubUsername, currentUser } = useAuth();
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +115,28 @@ export default function PortfolioView() {
     (!!githubUsername && githubUsername.toLowerCase() === owner.toLowerCase()) || !!loadLocal(owner);
   const builderLink = isOwner ? `/builder?user=${encodeURIComponent(owner)}` : '/builder';
   const props = { portfolio, copied, onCopy: handleCopyLink, isOwner, builderLink };
-  if (portfolio.template === 'terminal-neo') return <TerminalTemplate {...props} />;
-  if (portfolio.template === 'modern-minimalist') return <MinimalTemplate {...props} />;
-  return <BentoTemplate {...props} />;
+  const changeTemplate = (template) => {
+    const updated = { ...portfolio, template, updatedAt: new Date().toISOString() };
+    setResult({ key, portfolio: updated, error: '' });
+    // Visitors only preview; the owner's choice is saved (and published when signed in)
+    if (isOwner) {
+      saveLocal(updated);
+      if (currentUser) saveRemote(updated, currentUser.uid);
+    }
+  };
+  const Template =
+    portfolio.template === 'terminal-neo' ? TerminalTemplate
+      : portfolio.template === 'modern-minimalist' ? MinimalTemplate
+        : BentoTemplate;
+  // Strip behind the floating bar follows the template's own page color
+  const pageColors = {
+    'bento-architect': '#0b1329', 'ai-engineer': '#0d0a1f', 'mobile-craft': '#12080f',
+    'product-engineer': '#140d05', 'terminal-neo': '#0d1117', 'modern-minimalist': '#fafafa',
+  };
+  return (
+    <div className="pb-20 print:pb-0" style={{ backgroundColor: pageColors[portfolio.template] || '#0b1329' }}>
+      <Template {...props} />
+      <TemplateSwitcher value={portfolio.template} onChange={changeTemplate} isOwner={isOwner} />
+    </div>
+  );
 }
