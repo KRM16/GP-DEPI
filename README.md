@@ -33,7 +33,7 @@
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/ahmed-zaki-dev/GP-DEPI.git
+git clone https://github.com/KRM16/GP-DEPI.git
 cd GP-DEPI
 npm install
 ```
