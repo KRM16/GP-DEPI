@@ -90,6 +90,9 @@ export async function fetchGitHubProfile(username, { signal } = {}) {
       followers: data.followers || 0,
       following: data.following || 0,
       company: data.company || '',
+      created_at: data.created_at || '',
+      twitter_username: data.twitter_username || '',
+      public_gists: data.public_gists || 0,
       email: data.email || '',
     };
   } catch (err) {

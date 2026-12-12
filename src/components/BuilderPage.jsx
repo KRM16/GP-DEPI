@@ -3,7 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import { useAuth } from '../AuthContext';
 import { fetchGitHubProfile, fetchGitHubRepos } from '../services/githubService';
-import { generateFullPortfolio, askAiCopilot } from '../services/aiService';
+import { generateFullPortfolio, askAiCopilot, applyCopilotResponse } from '../services/aiService';
 import { saveLocal, saveRemote, loadLocal, loadRemote, pickNewest } from '../services/portfolioService';
 import {
   Sparkles,
@@ -22,8 +22,6 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { ALL_TEMPLATES } from '../data/templates';
-
-const MAX_PROJECTS = 4;
 
 const ROLE_OPTIONS = [
   'Full-Stack Engineer',
@@ -94,7 +92,7 @@ export default function BuilderPage() {
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'ai',
-      text: 'Hi! I am the PortfolioGenie assistant (beta). Fetch your repos and generate your portfolio, then ask me to polish your bio or change your target role.'
+      text: 'Hi! I am the PortfolioGenie assistant. Fetch your repos, select as many as you like, and generate your portfolio. I will write your project case studies and a professional summary; afterwards ask me to rewrite the summary or change your target role.'
     }
   ]);
   const [chatInput, setChatInput] = useState('');
@@ -147,12 +145,13 @@ export default function BuilderPage() {
         setGeneratedPortfolio(existing);
         setChatMessages((prev) => [
           ...prev,
-          { sender: 'ai', text: 'Your current portfolio is loaded. Change the repos, template or role and press Generate, or ask me to polish your bio.' },
+          { sender: 'ai', text: 'Your current portfolio is loaded. Change the repos, template or role and press Generate, or ask me to rewrite your summary.' },
         ]);
       } else {
-        // Pre-select up to 3 repos (most recently updated, originals first)
-        const preferred = [...userRepos.filter((r) => !r.fork), ...userRepos.filter((r) => r.fork)];
-        setSelectedRepoIds(preferred.slice(0, 3).map((r) => r.id));
+        // Pre-select the 6 most recently updated original repos (you can select any number afterwards)
+        const originals = userRepos.filter((r) => !r.fork);
+        const initial = (originals.length ? originals : userRepos).slice(0, 6);
+        setSelectedRepoIds(initial.map((r) => r.id));
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -182,12 +181,32 @@ export default function BuilderPage() {
       setSelectedRepoIds(selectedRepoIds.filter((item) => item !== id));
       return;
     }
-    if (selectedRepoIds.length >= MAX_PROJECTS) {
-      setNotice(`You can select up to ${MAX_PROJECTS} showcase projects for optimal recruiter readability.`);
-      return;
-    }
     setSelectedRepoIds([...selectedRepoIds, id]);
   };
+
+  const selectAllRepos = () => {
+    setNotice('');
+    setSelectedRepoIds(repos.map((r) => r.id));
+  };
+
+  const clearSelection = () => {
+    setNotice('');
+    setSelectedRepoIds([]);
+  };
+
+  // Stay in sync when the portfolio tab changes the template
+  const owner = generatedPortfolio?.developer.username;
+  useEffect(() => {
+    if (!owner) return;
+    const sync = () => {
+      const latest = loadLocal(owner);
+      if (!latest) return;
+      setGeneratedPortfolio(latest);
+      setSelectedTemplate(latest.template);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [owner]);
 
   const persist = useCallback(
     async (portfolio) => {
@@ -222,6 +241,7 @@ export default function BuilderPage() {
 
       const portfolio = await generateFullPortfolio({
         profile,
+        allRepos: repos,
         selectedRepos,
         template: selectedTemplate,
         primaryRole,
@@ -236,7 +256,11 @@ export default function BuilderPage() {
         ...prev,
         {
           sender: 'ai',
-          text: `Portfolio built with the "${chosenTmpl}" layout using real GitHub data from @${profile.login}. Preview it, or ask me to tweak your bio or role.`
+          text: `Portfolio built with the "${chosenTmpl}" layout from @${profile.login}'s real GitHub data${
+            portfolio.aiGenerated
+              ? ' — project write-ups and your summary were written by AI.'
+              : ' — AI was unavailable, so I used simple text built from your GitHub data.'
+          } Preview it, or ask me to rewrite your summary or change your role.`
         }
       ]);
     } catch (err) {
@@ -267,13 +291,11 @@ export default function BuilderPage() {
     try {
       const response = await askAiCopilot({ message: userText, currentPortfolio: generatedPortfolio });
 
-      const developer = { ...generatedPortfolio.developer };
-      if (response.newBio) developer.bio = response.newBio;
-      if (response.newRole) developer.role = response.newRole;
-
-      if (response.newBio || response.newRole) {
-        const updated = { ...generatedPortfolio, developer, updatedAt: new Date().toISOString() };
+      const updated = applyCopilotResponse(generatedPortfolio, response);
+      if (updated !== generatedPortfolio) {
         setGeneratedPortfolio(updated);
+        setSelectedTemplate(updated.template);
+        setPrimaryRole(updated.developer.role);
         await persist(updated);
       }
 
@@ -310,7 +332,6 @@ export default function BuilderPage() {
           <div className="flex items-center gap-3">
             <Link
               to={`/portfolio/${generatedPortfolio.developer.username}`}
-              target="_blank"
               className="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition"
             >
               <Eye className="w-3.5 h-3.5" />
@@ -403,7 +424,24 @@ export default function BuilderPage() {
                 <Sliders className="w-4 h-4 text-slate-700" />
                 2. Select Showcase Projects ({selectedRepoIds.length} selected)
               </span>
-              <span className="text-xs text-slate-400">Up to {MAX_PROJECTS} projects</span>
+              <span className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={selectAllRepos}
+                  disabled={repos.length === 0}
+                  className="px-2 py-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Select all ({repos.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  disabled={selectedRepoIds.length === 0}
+                  className="px-2 py-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </span>
             </div>
             <p className="text-xs text-slate-500 mb-4">
               Real repositories fetched from your GitHub account to showcase in your portfolio.
@@ -603,7 +641,7 @@ export default function BuilderPage() {
                       ? 'bg-blue-600 text-white rounded-tr-xs'
                       : 'bg-slate-100 text-slate-800 rounded-tl-xs border border-slate-200/60'
                   }`}>
-                    {msg.text}
+                    <span dir="auto" className="block whitespace-pre-wrap">{msg.text}</span>
                   </div>
                 </div>
               ))}
@@ -617,20 +655,20 @@ export default function BuilderPage() {
 
             {/* Quick Prompt Suggestions */}
             <div className="px-4 py-2 border-t border-slate-100 bg-slate-50 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setChatInput('Polish my developer bio to emphasize problem-solving.')}
-                className="text-[10px] font-medium bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 transition"
-              >
-                ⚡ Polish Bio
-              </button>
-              <button
-                type="button"
-                onClick={() => setChatInput('Change my role to Backend Developer')}
-                className="text-[10px] font-medium bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 transition"
-              >
-                ⚡ Change Role
-              </button>
+              {[
+                ['Rewrite summary', 'Rewrite my summary to emphasize problem-solving.'],
+                ['Improve projects', 'Improve the headlines and case studies of my projects.'],
+                ['Longer About', 'Write a longer About section for me.'],
+                ['Translate to Arabic', 'Translate my summary and About section to Arabic.'],
+                ['LinkedIn post', 'Write a LinkedIn post announcing my portfolio.'],
+                ['Cover letter', 'Write a short cover letter for my target role.'],
+                ['Career advice', 'What should I add or improve to get hired in my target role?'],
+              ].map(([label, prompt]) => (
+                <button key={label} type="button" onClick={() => setChatInput(prompt)}
+                  className="text-[10px] font-medium bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 transition">
+                  {label}
+                </button>
+              ))}
             </div>
 
             {/* Chat Input Bar */}
@@ -639,7 +677,7 @@ export default function BuilderPage() {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="e.g. polish my bio, or change my role to Backend Developer"
+                placeholder="e.g. rewrite my summary, or change my role to Backend Developer"
                 aria-label="Message the assistant"
                 className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:border-blue-500 outline-none"
               />
