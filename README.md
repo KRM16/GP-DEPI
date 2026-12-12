@@ -68,10 +68,29 @@ Open `http://localhost:5173` in your browser.
 
 1. **Sign In:** Log in using GitHub OAuth (recommended—automatically detects your GitHub username) or Email/Password.
 2. **Fetch Repositories:** Enter any public GitHub username in **AI Studio** to load its repositories.
-3. **Select & Customize:** Pick up to **4 showcase projects**, choose your target engineering role, and select a visual template.
+3. **Select & Customize:** Pick **as many projects as you like** (Select all / Clear), choose your target engineering role, and select a visual template.
 4. **Generate & Share:** Build your portfolio and share your unique link (`/portfolio/<username>`).
 
-> **Note on the AI Assistant:** The built-in assistant is currently rule-based for fast bio and role refinements. To connect a live LLM (such as Google Gemini), route requests through a serverless backend function so API keys remain hidden from the browser.
+## 🤖 AI (Groq)
+
+With an AI key configured, PortfolioGenie:
+
+* writes a **STAR case study for every selected repo** from its metadata + README (batched, 5 repos per request, results cached),
+* writes a **professional summary** + 3 highlights for the developer (shown in every template),
+* powers the **assistant** ("rewrite my summary", "change my role to Backend Developer").
+
+Without a key, or if the API errors / is rate limited, everything falls back to rule-based text built only from real GitHub data. The AI is instructed never to invent metrics, employers or years of experience.
+
+**Setup**
+
+```bash
+# .env.local  (local development / demo)
+VITE_GROQ_API_KEY=gsk_...
+```
+
+> ⚠️ `VITE_*` variables are bundled into the public JavaScript, and Groq keys cannot be restricted to a domain. For a public deployment use the included serverless proxy instead: deploy to Vercel, set `GROQ_API_KEY` (server-side) and `VITE_AI_PROXY_URL=/api/ai` — `api/ai.js` forwards requests with a model allow-list and size limits, and the key never reaches the browser.
+
+Default models: `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` (override with `VITE_GROQ_MODEL`). Groq retired `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` on 2026-08-16.
 
 ---
 
@@ -82,14 +101,15 @@ Open `http://localhost:5173` in your browser.
 │   └── pg-logo.svg              # Brand favicon & logo
 ├── src/
 │   ├── components/
-│   │   ├── portfolio/           # Bento, Terminal, and Minimalist templates
+│   │   ├── portfolio/           # Bento (4 themes), Terminal, and Minimalist templates
 │   │   ├── icons/               # Reusable SVG icons
 │   │   ├── BuilderPage.jsx      # Interactive portfolio studio
 │   │   ├── PortfolioView.jsx    # Public portfolio renderer
 │   │   └── ...                  # Landing, Auth, Profile, and Info pages
 │   ├── services/
 │   │   ├── githubService.js     # GitHub API client + session caching
-│   │   ├── aiService.js         # Case study synthesis & assistant logic
+│   │   ├── aiService.js         # Case studies, developer summary & assistant (AI + fallback)
+│   │   ├── llmService.js        # Groq client (direct key or proxy)
 │   │   └── portfolioService.js  # localStorage & Firestore persistence
 │   ├── data/
 │   │   └── templates.js         # Portfolio templates metadata
@@ -97,6 +117,7 @@ Open `http://localhost:5173` in your browser.
 │   ├── test/                    # Vitest unit tests
 │   ├── AuthContext.jsx          # Authentication state provider
 │   └── firebase.js              # Firebase & lazy-loaded Firestore setup
+├── api/ai.js                    # Optional Vercel proxy that keeps GROQ_API_KEY server-side
 ├── firestore.rules              # Security rules for public portfolios
 └── .env.example                 # Template for required environment variables
 ```
@@ -116,6 +137,5 @@ To enable authentication and public portfolio sharing on your own deployment:
 
 ## 🗺️ Roadmap & Future Improvements
 
-* **Live LLM Integration:** Connect a serverless endpoint (e.g., Gemini API) to analyze repository `README.md` files for deeper project storytelling.
-* **Dedicated Layouts:** Expand `ai-engineer`, `mobile-craft`, and `product-engineer` templates beyond the Bento layout.
+* **More layouts:** `ai-engineer`, `mobile-craft` and `product-engineer` now have their own themes and wording on the Bento layout; fully custom layouts are a possible next step.
 * **Dynamic Link Previews:** Add SSR/prerendering for rich OpenGraph cards when sharing portfolio links on LinkedIn or X.
