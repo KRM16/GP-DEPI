@@ -4,16 +4,18 @@
   <p><strong>Turn your real GitHub repositories into a clean, shareable developer portfolio in minutes.</strong></p>
 
   <p>
-    <img src="https://shields.io" alt="React 19" />
-    <img src="https://shields.io" alt="Vite" />
-    <img src="https://shields.io" alt="Tailwind CSS" />
-    <img src="https://shields.io" alt="Firebase" />
+    <code>React 19</code> •
+    <code>Vite</code> •
+    <code>Tailwind CSS 4</code> •
+    <code>React Router</code> •
+    <code>Firebase</code>
   </p>
 
   <p>
     📄 <a href="./docs/PortfolioGenie-DEPI-Roadmap.pdf"><strong>View DEPI Project Roadmap (PDF)</strong></a>
   </p>
 </div>
+
 
 ---
 
