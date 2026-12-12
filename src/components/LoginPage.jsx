@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import GithubIcon from "./icons/GithubIcon";
+import { authErrorMessage } from "../utils/authErrors";
 import {
   AtSign,
   KeyRound,
@@ -16,14 +18,6 @@ import {
 const NAVY = "bg-[#111a45]";
 const YELLOW = "bg-[#fbad1c]";
 
-function GithubIcon({ className = " " }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.1 9 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3 .17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35. 5 12 .5Z" />
-    </svg>
-  );
-}
-
 function Header() {
   return (
     <header className="w-full border-b border-slate-100 bg-white/70 backdrop-blur">
@@ -36,7 +30,7 @@ function Header() {
         </Link>
         <nav className="flex items-center gap-6 text-sm text-slate-600">
           <Link to="/" className="hover:text-[#111a45]">Back to Home</Link>
-          <a href="/help" className="hover:text-[#111a45]">Need help?</a>
+          <Link to="/help" className="hover:text-[#111a45]">Need help?</Link>
         </nav>
       </div>
     </header>
@@ -50,25 +44,29 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  
-  const { currentUser, login, loginWithGithub } = useAuth();
-  const navigate = useNavigate();
+  const [info, setInfo] = useState("");
 
+  const { currentUser, login, loginWithGithub, resetPassword } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || "/profile";
+
+  // Single place that redirects after a successful sign-in
   useEffect(() => {
     if (currentUser) {
-      navigate('/profile');
+      navigate(redirectTo, { replace: true });
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, redirectTo]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setInfo("");
     setLoading(true);
     try {
-      await login(email, password);
-      navigate("/");
+      await login(email, password, remember);
     } catch (err) {
-      setError("Invalid credentials. Please check your email and password.");
+      setError(authErrorMessage(err, "Could not sign in. Please try again."));
       console.error(err);
     } finally {
       setLoading(false);
@@ -80,12 +78,26 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await loginWithGithub();
-      navigate("/");
     } catch (err) {
-      setError("Failed to sign in with GitHub.");
+      setError(authErrorMessage(err, "Failed to sign in with GitHub."));
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setError("");
+    setInfo("");
+    if (!email) {
+      setError("Enter your email above first, then click 'Forgot password?'.");
+      return;
+    }
+    try {
+      await resetPassword(email);
+      setInfo("If an account exists for this email, a reset link is on its way.");
+    } catch (err) {
+      setError(authErrorMessage(err, "Could not send the reset email."));
     }
   };
 
@@ -104,7 +116,7 @@ export default function LoginPage() {
             <div className="text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 font-mono text-[10px] font-medium text-slate-600">
                 <Terminal size={12} />
-                DEVELOPER PORTAL • V2.8
+                DEVELOPER PORTAL
                 <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
               </span>
               <h1 className="mt-3 text-3xl font-bold tracking-tight">Welcome back, Developer</h1>
@@ -114,8 +126,13 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm text-center">
+              <div role="alert" className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm text-center">
                 {error}
+              </div>
+            )}
+            {info && (
+              <div role="status" className="mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm text-center">
+                {info}
               </div>
             )}
 
@@ -134,7 +151,7 @@ export default function LoginPage() {
             
             <p className="mt-2 flex items-center justify-center gap-1.5 font-mono text-[10px] text-slate-600">
               <Lock size={11} className="text-green-600" />
-              Read-only repository access · Verified OAuth application
+              Only public GitHub data is used · No write access
             </p>
 
             <div className="my-4 flex items-center gap-3">
@@ -143,11 +160,10 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-slate-200" />
             </div>
 
-            <form onSubmit={handleSubmit} method="post" action="/">
+            <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <label htmlFor="email" className="font-semibold">Work / Developer Email</label>
-                  <span className="font-mono text-[10px] text-slate-500">SSO Enabled</span>
                 </div>
                 <div className={inputWrap}>
                   <AtSign size={16} className="text-slate-400" />
@@ -168,9 +184,9 @@ export default function LoginPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <label htmlFor="password" className="font-semibold">Password</label>
-                  <a href="/forgot-password" className="font-mono text-[10px] font-medium text-amber-700 hover:underline">
+                  <button type="button" onClick={handleReset} className="font-mono text-[10px] font-medium text-amber-700 hover:underline cursor-pointer">
                     Forgot password?
-                  </a>
+                  </button>
                 </div>
                 <div className={inputWrap}>
                   <KeyRound size={16} className="text-slate-400" />
@@ -203,7 +219,7 @@ export default function LoginPage() {
                   onChange={(e) => setRemember(e.target.checked)}
                   className="h-4 w-4 rounded accent-[#111a45]"
                 />
-                Remember this workstation for 30 days
+                Keep me signed in on this device
               </label>
 
               <button
@@ -227,9 +243,9 @@ export default function LoginPage() {
               <div className="text-[11px] leading-tight text-slate-600">
                 <p className="flex items-center gap-1 font-semibold text-[#111a45]">
                   <CheckCircle2 size={12} className="text-green-500" />
-                  Trusted by 12,000+ Engineers
+                  Built for early-career developers
                 </p>
-                <p>Accepted at Stripe, Cloudflare, Linear & Seed stage startups</p>
+                <p>Turn your real GitHub activity into a shareable portfolio</p>
               </div>
             </div>
 
@@ -241,26 +257,15 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <div className="mt-3 flex items-center justify-between px-2 font-mono text-[10px] text-slate-600">
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
-              Systems 100% Operational
-            </span>
-            <span className="flex items-center gap-3">
-              <a href="/cli-login" className="hover:text-[#111a45]">CLI Login</a>
-              <span>·</span>
-              <a href="/saml" className="hover:text-[#111a45]">Enterprise SAML</a>
-            </span>
-          </div>
         </div>
       </main>
 
       <footer className="bg-indigo-50/70">
         <div className="mx-auto flex h-10 max-w-6xl items-center justify-between px-6 text-xs text-slate-600">
-          <span>© 2025 PortfolioGenie Inc. Engineered for developers.</span>
+          <span>© {new Date().getFullYear()} PortfolioGenie. Engineered for developers.</span>
           <span className="flex gap-4">
-            <a href="/privacy" className="hover:text-[#111a45]">Privacy</a>
-            <a href="/terms" className="hover:text-[#111a45]">Terms</a>
+            <Link to="/privacy" className="hover:text-[#111a45]">Privacy</Link>
+            <Link to="/terms" className="hover:text-[#111a45]">Terms</Link>
           </span>
         </div>
       </footer>

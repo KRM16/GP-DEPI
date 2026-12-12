@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { 
@@ -79,7 +78,7 @@ export default function Hero() {
 
           {/* Explore Live Demo Button */}
           <Link 
-            to="/portfolio/alex-chen"
+            to="/portfolio/octocat"
             className="w-full sm:w-auto px-7 py-3.5 bg-[#EEF2F6] hover:bg-slate-200/80 text-slate-800 font-bold text-sm sm:text-base rounded-xl transition flex items-center justify-center gap-2.5 cursor-pointer"
           >
             <span className="w-5 h-5 rounded-full border-2 border-slate-700 flex items-center justify-center">
@@ -93,12 +92,12 @@ export default function Hero() {
         <div className="flex flex-wrap items-center justify-center gap-y-2 gap-x-4 text-xs sm:text-sm text-slate-500 font-medium mb-14">
           <div className="flex items-center gap-1.5">
             <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-            <span>12,000+ junior devs hired</span>
+            <span>Free while in beta</span>
           </div>
           <span className="text-slate-300">•</span>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-slate-600" />
-            <span>4.9/5 from bootcamp grads</span>
+            <span>Uses only public GitHub data</span>
           </div>
           <span className="text-slate-300">•</span>
           <div className="flex items-center gap-1.5">

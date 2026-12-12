@@ -1,33 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Code2, User, LogOut, Menu, X } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 
 export default function Navbar() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, displayName, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [displayName, setDisplayName] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // جلب اسم المستخدم (خاصة لو مسجل بـ GitHub)
-  useEffect(() => {
-    if (currentUser) {
-      const screenName = currentUser.reloadUserInfo?.screenName;
-      if (screenName) {
-        setDisplayName(screenName);
-        return;
-      }
-      const ghProvider = currentUser.providerData?.find(p => p.providerId === 'github.com');
-      if (ghProvider?.displayName) {
-        setDisplayName(ghProvider.displayName);
-        return;
-      }
-      setDisplayName(currentUser.displayName || currentUser.email?.split('@')[0] || 'Developer');
-    } else {
-      setDisplayName('');
-    }
-  }, [currentUser]);
 
   const handleLogout = async () => {
     try {
@@ -38,7 +18,7 @@ export default function Navbar() {
     }
   };
 
-  // التعامل مع النزول للسكشن سواء من الصفحة الرئيسية أو من صفحة أخرى
+  // Scroll to a section from the home page, or navigate home with a hash from another page
   const scrollToSection = (e, sectionId) => {
     e.preventDefault();
     setMobileMenuOpen(false);
@@ -180,6 +160,7 @@ export default function Navbar() {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

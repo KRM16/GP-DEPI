@@ -1,105 +1,22 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from './Navbar';
 import { 
   Sparkles, 
-  Star, 
   Eye, 
   X, 
   Check, 
-  Terminal, 
   Cpu, 
   Smartphone, 
   TrendingUp, 
-  Layers, 
-  GitPullRequest,
-  CheckCircle2,
-  ExternalLink,
-  ArrowRight
 } from 'lucide-react';
-import { useAuth } from '../AuthContext';
+import { ALL_TEMPLATES, TEMPLATE_CATEGORIES } from '../data/templates';
 
-export const ALL_TEMPLATES = [
-  {
-    id: 'bento-architect',
-    title: 'The Senior Architect',
-    category: 'Full-Stack',
-    badge: 'Recruiter Favorite',
-    badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
-    description: 'Bento-grid layout highlighting distributed system design, STAR impact metrics, and auto-generated database schemas.',
-    tags: ['Next.js', 'PostgreSQL', 'System Design', 'Docker'],
-    accentColor: 'from-blue-600 to-indigo-700',
-    rating: '4.95',
-    uses: '4,280+'
-  },
-  {
-    id: 'terminal-neo',
-    title: 'Terminal Neo CLI',
-    category: 'Backend',
-    badge: 'Popular for DevOps',
-    badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    description: 'Interactive Unix terminal portfolio. Allows recruiters to run custom CLI commands, inspect curl responses, and view git logs.',
-    tags: ['Go', 'Kubernetes', 'gRPC', 'Linux CLI'],
-    accentColor: 'from-slate-900 to-emerald-950',
-    rating: '4.91',
-    uses: '3,150+'
-  },
-  {
-    id: 'modern-minimalist',
-    title: 'Clean Minimalist',
-    category: 'Frontend',
-    badge: 'High Conversion',
-    badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-    description: 'Typography-led, distraction-free portfolio focused on pull request diffs, code readability, and 100/100 Lighthouse performance.',
-    tags: ['React', 'Tailwind CSS', 'TypeScript', 'Framer Motion'],
-    accentColor: 'from-slate-800 to-slate-900',
-    rating: '4.88',
-    uses: '5,100+'
-  },
-  {
-    id: 'ai-engineer',
-    title: 'AI & ML Pipeline Specialist',
-    category: 'AI / ML',
-    badge: 'Trending 2025',
-    badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-    description: 'Designed for Machine Learning engineers. Highlights model latency benchmarks, training loss graphs, and Hugging Face spaces.',
-    tags: ['PyTorch', 'FastAPI', 'LangChain', 'CUDA'],
-    accentColor: 'from-purple-700 to-indigo-900',
-    rating: '4.97',
-    uses: '1,890+'
-  },
-  {
-    id: 'mobile-craft',
-    title: 'Mobile App Showcase',
-    category: 'Mobile',
-    badge: 'iOS & Android',
-    badgeColor: 'bg-rose-100 text-rose-800 border-rose-200',
-    description: 'Device mockups with interactive video previews, App Store / Play Store rating sync, and cross-platform architecture breakdowns.',
-    tags: ['React Native', 'Flutter', 'Swift', 'Kotlin'],
-    accentColor: 'from-rose-600 to-pink-700',
-    rating: '4.85',
-    uses: '2,040+'
-  },
-  {
-    id: 'product-engineer',
-    title: 'Product & SaaS Engineer',
-    category: 'Full-Stack',
-    badge: 'Junior Friendly',
-    badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
-    description: 'Translates technical code into real business value, demonstrating user retention impact, feature roadmaps, and full-stack execution.',
-    tags: ['React', 'Node.js', 'Stripe API', 'Supabase'],
-    accentColor: 'from-amber-600 to-orange-700',
-    rating: '4.92',
-    uses: '3,870+'
-  }
-];
 
-const CATEGORIES = ['All', 'Frontend', 'Backend', 'Full-Stack', 'Mobile', 'AI / ML'];
 
 export default function TemplatesPage() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activePreview, setActivePreview] = useState(null);
-  const { currentUser } = useAuth();
 
   const filteredTemplates = selectedCategory === 'All'
     ? ALL_TEMPLATES
@@ -304,7 +221,7 @@ export default function TemplatesPage() {
 
             {/* Category Filter Pills */}
             <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
-              {CATEGORIES.map((category) => (
+              {TEMPLATE_CATEGORIES.map((category) => (
                 <button
                   key={category}
                   onClick={() => setSelectedCategory(category)}
@@ -335,10 +252,6 @@ export default function TemplatesPage() {
                     <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border bg-white/95 ${template.badgeColor}`}>
                       {template.badge}
                     </span>
-                    <span className="flex items-center gap-1 text-xs font-medium bg-black/40 backdrop-blur-xs px-2 py-0.5 rounded-md">
-                      <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                      {template.rating}
-                    </span>
                   </div>
 
                   {/* Mock Wireframe preview illustration */}
@@ -365,7 +278,6 @@ export default function TemplatesPage() {
                   <div>
                     <div className="flex items-center justify-between text-xs text-slate-500 font-mono mb-2">
                       <span>{template.category}</span>
-                      <span>{template.uses} developers</span>
                     </div>
 
                     <h3 className="text-xl font-bold text-slate-900 group-hover:text-blue-600 transition-colors">

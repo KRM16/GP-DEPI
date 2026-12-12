@@ -1,4 +1,3 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import sarahPhoto from "../assets/sarah.jpg";
 import { useAuth } from "../AuthContext";
